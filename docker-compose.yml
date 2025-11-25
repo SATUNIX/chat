@@ -1,0 +1,51 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: hfchat
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U app']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build: ./server
+    env_file:
+      - ./server/.env.example
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://app:app@db:5432/hfchat?schema=public}
+      OPENAI_API_BASE: ${OPENAI_API_BASE:-https://api.openai.com/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-3.5-turbo}
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+    ports:
+      - '4000:4000'
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - server-logs:/app/logs
+
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_API_BASE: ${VITE_API_BASE:-http://server:4000}
+    ports:
+      - '3000:80'
+    depends_on:
+      - server
+
+volumes:
+  db-data:
+  server-logs:

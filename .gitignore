@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+*.log
+logs
+coverage
+*.sqlite
+server/node_modules
+server/dist
+client/node_modules
+client/dist

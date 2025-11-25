@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: ['main', 'master']
+  pull_request:
+    branches: ['*']
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: hfchat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U app"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install server deps
+        working-directory: server
+        run: npm install
+
+      - name: Generate Prisma client
+        working-directory: server
+        run: npx prisma generate
+
+      - name: Run migrations
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://app:app@localhost:5432/hfchat?schema=public
+        run: npx prisma migrate deploy
+
+      - name: Backend tests
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://app:app@localhost:5432/hfchat?schema=public
+          JWT_SECRET: test-secret
+          OPENAI_API_KEY: dummy
+          OPENAI_API_BASE: http://localhost:9999/v1
+          OPENAI_MODEL: gpt-test
+        run: npm test
+
+      - name: Install client deps
+        working-directory: client
+        run: npm install
+
+      - name: Build frontend
+        working-directory: client
+        env:
+          VITE_API_BASE: http://localhost:4000
+        run: npm run build
